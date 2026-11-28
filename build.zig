@@ -15,7 +15,8 @@ pub fn build(b: *std.Build) void {
 
     // Define constants for executable name and path
     const name = b.fmt("{d:0>4}_day{d:0>2}", .{ year.?, day.? });
-    const main_path = b.path(b.fmt("{d:0>4}/day{d:0>2}/main.zig", .{ year.?, day.? }));
+    const main_file = b.fmt("{d:0>4}/day{d:0>2}/main.zig", .{ year.?, day.? });
+    const main_path = b.path(main_file);
 
     // Add executable target
     const exe = b.addExecutable(.{
@@ -35,12 +36,15 @@ pub fn build(b: *std.Build) void {
     run_cmd.step.dependOn(b.getInstallStep());
 
     // Pass through additional arguments
-    if (b.args) |args| {
-        run_cmd.addArgs(args);
-    }
+    run_cmd.addPassthruArgs();
 
     // Step to generate a new day from the template main.zig in templates/
     const generate_step = b.step("generate", "Generate a new year/day");
-    const generate_cmd = b.addWriteFile(main_path.getPath(b), @embedFile("templates/main.zig"));
-    generate_step.dependOn(&generate_cmd.step);
+
+    const dir = b.fmt("{d:0>4}/day{d:0>2}", .{ year.?, day.? });
+    const mkdir_cmd = b.addSystemCommand(&.{ "mkdir", "-p", dir });
+    const copy_cmd = b.addSystemCommand(&.{ "cp", "templates/main.zig", main_file });
+    copy_cmd.step.dependOn(&mkdir_cmd.step);
+
+    generate_step.dependOn(&copy_cmd.step);
 }
