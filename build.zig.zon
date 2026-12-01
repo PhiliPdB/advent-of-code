@@ -23,5 +23,7 @@
         "2017/day23",
         "2021/day06",
         "2021/day23",
+        // Full year solved with zig
+        "2026/",
     },
 }
