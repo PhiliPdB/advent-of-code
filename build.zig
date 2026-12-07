@@ -1,4 +1,5 @@
 const std = @import("std");
+const Translator = @import("translate_c").Translator;
 
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
@@ -13,19 +14,35 @@ pub fn build(b: *std.Build) void {
         return;
     }
 
+    const use_z3 = b.option(bool, "z3", "Link against z3") orelse false;
+
     // Define constants for executable name and path
     const name = b.fmt("{d:0>4}_day{d:0>2}", .{ year.?, day.? });
     const main_file = b.fmt("{d:0>4}/day{d:0>2}/main.zig", .{ year.?, day.? });
     const main_path = b.path(main_file);
 
     // Add executable target
-    const exe = b.addExecutable(.{
-        .name = name,
-        .root_module = b.createModule(.{
-            .root_source_file = main_path,
+    const mod = b.createModule(.{
+        .root_source_file = main_path,
+        .target = target,
+        .optimize = optimize,
+    });
+    if (use_z3) {
+        const translate_c = b.dependency("translate_c", .{});
+        const t: Translator = .init(translate_c, .{
+            .c_source_file = b.addWriteFiles().add("z3_c.h",
+                \\#include <z3.h>
+            ),
             .target = target,
             .optimize = optimize,
-        }),
+            .link_system_libs = &.{.{ .name = "z3" }},
+        });
+        mod.addImport("z3", t.mod);
+    }
+
+    const exe = b.addExecutable(.{
+        .name = name,
+        .root_module = mod,
     });
     b.installArtifact(exe);
 
